@@ -994,25 +994,24 @@ async function scanPrint() {
   box.style.display = 'block';
   box.innerHTML = '<div class="ai-loading"><div class="dots"><span></span><span></span><span></span></div> Lendo o print...</div>';
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=AIzaSyDU8GgKsA_Ql7DGF0sAneOTYRIX7KU1GYM', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1000,
-        messages: [{ role: 'user', content: [
-          { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: printB64 } },
-          { type: 'text', text: `Você é um assistente financeiro. Analise esta imagem (notificação de banco, comprovante de Pix, extrato ou fatura).
+        contents: [{ parts: [
+          { inline_data: { mime_type: 'image/jpeg', data: printB64 } },
+          { text: `Você é um assistente financeiro. Analise esta imagem (notificação de banco, comprovante de Pix, extrato ou fatura).
 
 Responda SOMENTE com JSON puro, sem markdown:
 {"tipo":"saida|entrada|indefinido","valor":0.00,"desc":"descrição clara","cat":"Alimentação|Transporte|Moradia|Saúde|Lazer|Educação|Vestuário|Assinaturas|Parcela|Pix enviado|Pix recebido|Outros","nat":"fixo|variavel|parcela","conf":"alta|media|baixa","obs":"comentário opcional"}
 
 Se não identificar transação: {"tipo":"indefinido","valor":0,"desc":"","cat":"Outros","nat":"variavel","conf":"baixa","obs":"explicação"}` }
-        ]}]
+        ]}],
+        generationConfig: { maxOutputTokens: 1000 }
       })
     });
     const data = await res.json();
-    const txt = data.content.map(x => x.text||'').join('');
+    const txt = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     let p;
     try { p = JSON.parse(txt.replace(/```json|```/g,'').trim()); } catch { p = null; }
     if (p && p.tipo !== 'indefinido' && p.valor > 0) {
@@ -1055,13 +1054,11 @@ async function analisar() {
   const cats = catTotais();
   const resumo = `Renda: R$${ent.toFixed(2)}, Gastos: R$${sai.toFixed(2)}, Guardado: R$${gua.toFixed(2)}, Saldo: R$${saldo.toFixed(2)}, Teto: R$${teto}. Gastos por categoria: ${Object.entries(cats).map(([k,v])=>k+': R$'+v.toFixed(2)).join(', ')||'nenhum'}. Parcelamentos: ${txs.filter(t=>t.natureza==='parcela'&&t.parcelas>0).map(t=>t.desc+' ('+t.parcelas+'x de R$'+t.valor.toFixed(2)+')').join(', ')||'nenhum'}. Metas: ${metas.map(m=>m.nome+' ('+Math.round(m.atual/m.alvo*100)+'% concluída)').join(', ')||'nenhuma'}.`;
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=AIzaSyDU8GgKsA_Ql7DGF0sAneOTYRIX7KU1GYM', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 1000,
-        messages: [{ role: 'user', content: `Você é um consultor financeiro empático e direto para uma pessoa com renda variável que tende a gastar mais do que ganha.
+        contents: [{ parts: [{ text: `Você é um consultor financeiro empático e direto para uma pessoa com renda variável que tende a gastar mais do que ganha.
 
 Dados financeiros deste mês:
 ${resumo}
@@ -1081,11 +1078,12 @@ Escreva em português do Brasil, de forma direta e humana, sem jargões. Estrutu
 (como se organizar nos meses bons e ruins)
 
 🎯 DESAFIO DESTA SEMANA
-(uma ação concreta e simples para fazer agora)` }]
+(uma ação concreta e simples para fazer agora)` }]}],
+        generationConfig: { maxOutputTokens: 1000 }
       })
     });
     const data = await res.json();
-    box.innerHTML = `<div class="ai-text">${data.content.map(x=>x.text||'').join('')}</div>`;
+    box.innerHTML = `<div class="ai-text">${data.candidates?.[0]?.content?.parts?.[0]?.text || 'Erro ao obter resposta.'}</div>`;
   } catch {
     box.innerHTML = '<div class="ai-text">❌ Erro ao conectar com a IA.</div>';
   }
